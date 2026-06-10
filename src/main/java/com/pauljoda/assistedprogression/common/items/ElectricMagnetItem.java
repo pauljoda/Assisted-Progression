@@ -7,6 +7,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -33,25 +35,29 @@ public class ElectricMagnetItem extends MagnetItem {
     // How much energy to drain per tick of use
     private static final int DRAIN_PER_TICK = 10;
 
-    public ElectricMagnetItem() {
-        super();
+    public ElectricMagnetItem(Properties properties) {
+        super(properties);
         // Set as less destructive
         isCheapMagnet = false;
     }
 
     @Override
     protected void onMagnetize(ItemStack stack) {
-        var energy = stack.getCapability(Capabilities.EnergyStorage.ITEM);
-        if(energy != null)
-            energy.extractEnergy(DRAIN_PER_TICK, false);
+        var energy = stack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(stack));
+        if(energy != null) {
+            try (var transaction = Transaction.openRoot()) {
+                energy.extract(DRAIN_PER_TICK, transaction);
+                transaction.commit();
+            }
+        }
     }
 
     @Override
     protected boolean canMagnetize(ItemStack stack) {
         var hasEnergy = false;
-        var energyStorage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        var energyStorage = stack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(stack));
         if(energyStorage == null) return false;
-        hasEnergy = energyStorage.getEnergyStored() > 0;
+        hasEnergy = energyStorage.getAmountAsLong() > 0;
         return super.canMagnetize(stack) && hasEnergy;
     }
 
@@ -61,9 +67,9 @@ public class ElectricMagnetItem extends MagnetItem {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        var energyItem = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        var energyItem = stack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(stack));
         if(energyItem != null) {
-            return Math.min(13 * energyItem.getEnergyStored() / energyItem.getMaxEnergyStored(), 13);
+            return (int) Math.min(13 * energyItem.getAmountAsLong() / energyItem.getCapacityAsLong(), 13);
         }
         return super.getBarWidth(stack);
     }
@@ -73,21 +79,19 @@ public class ElectricMagnetItem extends MagnetItem {
         return 16733525;
     }
 
-    @Override
     public boolean isDamaged(ItemStack stack) {
-        var energyCapability = stack.getCapability(Capabilities.EnergyStorage.ITEM);
-        if(energyCapability != null)
+        var energyCapability = stack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(stack));
+        if(energyCapability == null)
             return super.isDamaged(stack);
-        return energyCapability.getEnergyStored() != energyCapability.getMaxEnergyStored();
+        return energyCapability.getAmountAsLong() != energyCapability.getCapacityAsLong();
     }
 
     @Override
     public boolean isBarVisible(ItemStack stack) {
-        var e = stack.getCapability(Capabilities.EnergyStorage.ITEM);
-        return e == null ? super.isBarVisible(stack) : e.getEnergyStored() != e.getMaxEnergyStored();
+        var e = stack.getCapability(Capabilities.Energy.ITEM, ItemAccess.forStack(stack));
+        return e == null ? super.isBarVisible(stack) : e.getAmountAsLong() != e.getCapacityAsLong();
     }
 
-    @Override
     public void appendHoverText(@NotNull ItemStack stack, @Nullable Level level,
                                 @NotNull List<Component> toolTip, @NotNull TooltipFlag advanced) {
         EnergyUtils.addToolTipInfo(stack, toolTip);

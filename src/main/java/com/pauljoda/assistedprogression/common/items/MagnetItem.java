@@ -1,16 +1,22 @@
 package com.pauljoda.assistedprogression.common.items;
 
+import com.pauljoda.assistedprogression.util.ItemStackData;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.*;
+import net.minecraft.world.entity.projectile.ShulkerBullet;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
+import net.minecraft.world.entity.projectile.hurtingprojectile.DragonFireball;
+import net.minecraft.world.entity.projectile.hurtingprojectile.Fireball;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -30,6 +36,10 @@ import java.util.ArrayList;
  * @since 6/5/2022
  */
 public class MagnetItem extends BaseItem {
+
+    public MagnetItem(Properties properties) {
+        super(properties);
+    }
 
     /*******************************************************************************************************************
      * Variables                                                                                                       *
@@ -60,9 +70,8 @@ public class MagnetItem extends BaseItem {
      * @return True if should magnetize
      */
     protected boolean canMagnetize(ItemStack stack) {
-        return stack.hasTag() &&
-                stack.getTag().contains(ACTIVE) &&
-                stack.getTag().getBoolean(ACTIVE);
+        var tag = ItemStackData.getTag(stack);
+        return tag.contains(ACTIVE) && tag.getBoolean(ACTIVE).orElse(false);
     }
 
     /*******************************************************************************************************************
@@ -74,23 +83,24 @@ public class MagnetItem extends BaseItem {
      */
     @Override
     public boolean isFoil(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().contains(ACTIVE) && stack.getTag().getBoolean(ACTIVE);
+        var tag = ItemStackData.getTag(stack);
+        return tag.contains(ACTIVE) && tag.getBoolean(ACTIVE).orElse(false);
     }
 
     /**
      * Allow player to shift right click to toggle mode
      */
     @Override
-    public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level level, @NotNull Player player,
+    public @NotNull InteractionResult use(@NotNull Level level, @NotNull Player player,
                                                            @NotNull InteractionHand hand) {
         // Toggle mode
         if (player.isShiftKeyDown() && player.getItemInHand(hand).getItem() instanceof MagnetItem) {
             var stack = player.getItemInHand(hand);
             // Modify tag
-            var tag = stack.hasTag() ? stack.getTag() : new CompoundTag();
-            tag.putBoolean(ACTIVE, (!tag.contains(ACTIVE) || !tag.getBoolean(ACTIVE)));
-            stack.setTag(tag);
-            return new InteractionResultHolder<>(InteractionResult.SUCCESS, stack);
+            var tag = ItemStackData.hasTag(stack) ? ItemStackData.getTag(stack) : new CompoundTag();
+            tag.putBoolean(ACTIVE, (!tag.contains(ACTIVE) || !tag.getBoolean(ACTIVE).orElse(false)));
+            ItemStackData.setTag(stack, tag);
+            return InteractionResult.SUCCESS.heldItemTransformedTo(stack);
         }
         return super.use(level, player, hand);
     }
@@ -99,10 +109,10 @@ public class MagnetItem extends BaseItem {
      * Perform the magnet action
      */
     @Override
-    public void inventoryTick(@NotNull ItemStack stack, @NotNull Level level,
-                              @NotNull Entity entity, int itemSlot, boolean isSelected) {
+    public void inventoryTick(@NotNull ItemStack stack, @NotNull ServerLevel level,
+                              @NotNull Entity entity, EquipmentSlot slot) {
         // If we are a player on the server
-        if (!level.isClientSide && canMagnetize(stack) &&
+        if (canMagnetize(stack) &&
                 entity instanceof Player player) {
 
             AABB bb = new AABB(

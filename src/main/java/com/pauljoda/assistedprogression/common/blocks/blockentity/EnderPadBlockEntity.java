@@ -39,7 +39,7 @@ public class EnderPadBlockEntity extends Syncable {
     protected AABB blockAbove;
 
     public EnderPadBlockEntity(BlockPos pos, BlockState state) {
-        super(Registration.ENDER_PAD_BLOCK_ENTITY.get(), pos, state);
+        super(com.pauljoda.assistedprogression.lib.Registration.ENDER_PAD_BLOCK_ENTITY.get(), pos, state);
         blockAbove = new AABB(pos.getX(), pos.getY() + 1, pos.getZ(),
                 pos.getX() + 1, pos.getY() + 2, pos.getZ() + 1);
     }
@@ -77,9 +77,9 @@ public class EnderPadBlockEntity extends Syncable {
                                         otherPad.getBlockPos().getX() + 0.5D,
                                         otherPad.getBlockPos().getY() + 1.5D,
                                         otherPad.getBlockPos().getZ() + 0.5D,
-                                        -1 + level.random.nextInt(2),
-                                        -1 + level.random.nextInt(2),
-                                        -1 + level.random.nextInt(2));
+                                        -1 + level.getRandom().nextInt(2),
+                                        -1 + level.getRandom().nextInt(2),
+                                        -1 + level.getRandom().nextInt(2));
 
                             return;
                         }
@@ -123,6 +123,6 @@ public class EnderPadBlockEntity extends Syncable {
         double d2 = (double) blockPos.getZ() + 0.5D;
 
         level.playSound((Player) null, d0, d1, d2, soundEvent, SoundSource.BLOCKS, 0.5F,
-                level.random.nextFloat() * 0.1F + 0.9F);
+                level.getRandom().nextFloat() * 0.1F + 0.9F);
     }
 }

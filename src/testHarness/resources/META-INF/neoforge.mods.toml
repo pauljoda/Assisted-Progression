@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="assisted_progression_test"
+version="1.0.0"
+displayName="Assisted Progression Test Harness"
+description='''Development-only GameTests for validating Assisted Progression behavior in live NeoForge runs.'''
+
+[[dependencies.assisted_progression_test]]
+modId="neoforge"
+type="required"
+versionRange="[26.1.2.75,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.assisted_progression_test]]
+modId="assisted_progression"
+type="required"
+versionRange="[2.1,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.assisted_progression_test]]
+modId="nucleus_pauljoda"
+type="required"
+versionRange="[3.1.2,)"
+ordering="AFTER"
+side="BOTH"

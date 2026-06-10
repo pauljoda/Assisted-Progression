@@ -3,14 +3,19 @@ package com.pauljoda.assistedprogression.network.clientbound;
 import com.pauljoda.nucleus.network.packets.ClientBoundPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BoneMealItem;
-import net.neoforged.neoforge.network.handling.PlayPayloadContext;
-
-import java.util.Locale;
 
 public record BoneMealParticlesPacket(BlockPos pos) implements ClientBoundPacket {
+    public static final CustomPacketPayload.Type<BoneMealParticlesPacket> TYPE =
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath("assisted_progression", "bonemealparticlespacket"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, BoneMealParticlesPacket> STREAM_CODEC =
+            StreamCodec.ofMember(BoneMealParticlesPacket::write, BoneMealParticlesPacket::decode);
 
     /*******************************************************************************************************************
      * Encode/Decode                                                                                                   *
@@ -22,14 +27,13 @@ public record BoneMealParticlesPacket(BlockPos pos) implements ClientBoundPacket
     }
 
     @Override
-    public ResourceLocation id() {
-        return new ResourceLocation("assisted_progression", this.getClass().getSimpleName().toLowerCase(Locale.ROOT));
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     /**
      * @param friendlyByteBuf
      */
-    @Override
     public void write(FriendlyByteBuf friendlyByteBuf) {
         friendlyByteBuf.writeBlockPos(pos);
     }
@@ -43,11 +47,4 @@ public record BoneMealParticlesPacket(BlockPos pos) implements ClientBoundPacket
             BoneMealItem.addGrowthParticles(player.level(), pos, 15);
     }
 
-    @Override
-
-    public void handleOnClient(PlayPayloadContext context) {
-        context.workHandler().execute(() -> {
-            context.player().ifPresent(this::handleOnClient);
-        });
-    }
 }

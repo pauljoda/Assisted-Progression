@@ -3,7 +3,7 @@ plugins {
     id 'eclipse'
     id 'idea'
     id 'maven-publish'
-    id 'net.neoforged.gradle.userdev' version '7.0.80'
+    id 'net.neoforged.moddev' version '2.0.141'
 }
 
 String build = ""
@@ -20,13 +20,8 @@ group = mod_group_id
 
 repositories {
     maven {
-        name "Nucleus"
-        url 'https://maven.pkg.github.com/pauljoda/Nucleus'
-        credentials {
-            // Must create files in the same directory with this info, one per file. DO NOT UPLOAD
-            username new File("USERNAME").text
-            password new File("ACCESS_TOKEN").text
-        }
+        name = "Jared's maven"
+        url = "https://maven.blamejared.com/"
     }
     maven {
         url "https://maven.shedaniel.me/"
@@ -44,51 +39,80 @@ base {
     archivesName = mod_id
 }
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
-runs {
-    configureEach {
+sourceSets {
+    testHarness {
+        compileClasspath += sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
 
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-        systemProperty 'forge.logging.console.level', 'debug'
-        modSource project.sourceSets.main
+neoForge {
+    version = project.neo_version
+    addModdingDependenciesTo(sourceSets.testHarness)
+
+    runs {
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            systemProperty 'forge.logging.console.level', 'debug'
+            systemProperty 'forge.enabledGameTestNamespaces', "${project.mod_id},assisted_progression_test"
+        }
+
+        client {
+            client()
+            systemProperty 'neoforge.enableGameTest', 'true'
+        }
+
+        server {
+            server()
+            systemProperty 'neoforge.enableGameTest', 'true'
+            programArgument '--nogui'
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enableGameTest', 'true'
+        }
+
+        data {
+            data()
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
     }
 
-    client {
-        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-    }
-
-    server {
-        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-        programArgument '--nogui'
-    }
-
-    gameTestServer {
-        systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
-    }
-
-    data {
-        programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        assisted_progression_test {
+            sourceSet sourceSets.testHarness
+        }
     }
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+sourceSets.main.java {
+    // NeoForge 26.1 removed the legacy datagen/model-geometry helper packages these sources target.
+    // Generated assets are checked in under src/generated/resources and 26.1 item wrappers live in src/main/resources.
+    exclude 'com/pauljoda/assistedprogression/data/**'
+    exclude 'com/pauljoda/assistedprogression/client/model/ModelPipette.java'
+}
 
-minecraft {
-    accessTransformers {
-        file('src/main/resources/META-INF/accesstransformer.cfg')
-    }
+configurations {
+    localNucleus
 }
 
 dependencies {
-    implementation "net.neoforged:neoforge:${neo_version}"
-    implementation "com.pauljoda:nucleus:+"
+    localNucleus files("../Nucleus-26.1/build/libs/nucleus-${minecraft_version}-3.1.2.jar")
+    implementation files("../Nucleus-26.1/build/libs/nucleus-${minecraft_version}-3.1.2.jar")
+    runtimeOnly files("../Nucleus-26.1/build/libs/nucleus-${minecraft_version}-3.1.2.jar")
 
 //    // For testing with power
-//    runtimeOnly fg.deobf("mekanism:Mekanism:${mekanism_version}")// core
-//    runtimeOnly fg.deobf("mekanism:Mekanism:${mekanism_version}:additions")// Mekanism: Additions
-//    runtimeOnly fg.deobf("mekanism:Mekanism:${mekanism_version}:generators")// Mekanism: Generators
-//    runtimeOnly fg.deobf("mekanism:Mekanism:${mekanism_version}:tools")// Mekanism: Tools
+//    runtimeOnly("mekanism:Mekanism:${mekanism_version}") // core
+//    runtimeOnly("mekanism:Mekanism:${mekanism_version}:additions") // Mekanism: Additions
+//    runtimeOnly("mekanism:Mekanism:${mekanism_version}:generators") // Mekanism: Generators
+//    runtimeOnly("mekanism:Mekanism:${mekanism_version}:tools") // Mekanism: Tools
 }
 
 tasks.withType(ProcessResources).configureEach {
@@ -101,17 +125,17 @@ tasks.withType(ProcessResources).configureEach {
     ]
     inputs.properties replaceProperties
 
-    filesMatching(['META-INF/mods.toml']) {
+    filesMatching(['META-INF/neoforge.mods.toml']) {
         expand replaceProperties + [project: project]
     }
 }
 
 configurations.all {
-    resolutionStrategy {
-        cacheDynamicVersionsFor 0, 'seconds'
-    }
+    resolutionStrategy.cacheDynamicVersionsFor 0, 'seconds'
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+    options.encoding = 'UTF-8'
+    exclude 'com/pauljoda/assistedprogression/data/**'
+    exclude 'com/pauljoda/assistedprogression/client/model/ModelPipette.java'
 }

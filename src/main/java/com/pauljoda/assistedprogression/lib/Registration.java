@@ -11,11 +11,14 @@ import com.pauljoda.assistedprogression.common.items.*;
 import com.pauljoda.assistedprogression.common.menu.TrashBagContainer;
 import com.pauljoda.nucleus.capabilities.energy.EnergyBank;
 import com.pauljoda.nucleus.capabilities.item.InventoryContents;
+import com.pauljoda.nucleus.capabilities.item.NucleusItemResourceHandler;
 import com.pauljoda.nucleus.common.items.EnergyContainingItem;
-import com.pauljoda.nucleus.common.items.InventoryHandlerItem;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -30,14 +33,15 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.fluids.FluidStack;
-import net.neoforged.neoforge.fluids.FluidType;
-import net.neoforged.neoforge.fluids.capability.IFluidHandler;
-import net.neoforged.neoforge.fluids.capability.templates.FluidHandlerItemStack;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
+import net.neoforged.neoforge.transfer.fluid.ItemAccessFluidHandler;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -51,7 +55,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
  * @author Paul Davis - pauljoda
  * @since 6/3/2022
  */
-@Mod.EventBusSubscriber(modid = Reference.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = Reference.MOD_ID)
 public class Registration {
     /*******************************************************************************************************************
      * Registries                                                                                                      *
@@ -72,6 +76,14 @@ public class Registration {
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Reference.MOD_ID);
 
+    public static final DeferredRegister.DataComponents DATA_COMPONENTS =
+            DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, Reference.MOD_ID);
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<SimpleFluidContent>> PIPETTE_FLUID =
+            DATA_COMPONENTS.registerComponentType("pipette_fluid", builder -> builder
+                    .persistent(SimpleFluidContent.CODEC)
+                    .networkSynchronized(SimpleFluidContent.STREAM_CODEC));
+
 
     public static void init(IEventBus bus) {
         BLOCKS.register(bus);
@@ -80,6 +92,27 @@ public class Registration {
         CONTAINERS.register(bus);
         ENTITIES.register(bus);
         CREATIVE_MODE_TABS.register(bus);
+        DATA_COMPONENTS.register(bus);
+    }
+
+    private static ResourceKey<Item> itemKey(Identifier id) {
+        return ResourceKey.create(Registries.ITEM, id);
+    }
+
+    private static ResourceKey<Block> blockKey(Identifier id) {
+        return ResourceKey.create(Registries.BLOCK, id);
+    }
+
+    private static Item.Properties itemProperties(Identifier id) {
+        return new Item.Properties().setId(itemKey(id));
+    }
+
+    private static Item.Properties blockItemProperties(Identifier id) {
+        return itemProperties(id).useBlockDescriptionPrefix();
+    }
+
+    private static BlockBehaviour.Properties blockProperties(Identifier id) {
+        return BlockBehaviour.Properties.of().setId(blockKey(id));
     }
 
     /*******************************************************************************************************************
@@ -87,34 +120,34 @@ public class Registration {
      *******************************************************************************************************************/
 
     public static final DeferredHolder<Item, SpawnerRelocatorItem> SPAWNER_RELOCATOR_ITEM =
-            ITEMS.register("spawner_relocator", SpawnerRelocatorItem::new);
+            ITEMS.register("spawner_relocator", id -> new SpawnerRelocatorItem(itemProperties(id)));
 
     public static final DeferredHolder<Item, MagnetItem> MAGNET_ITEM =
-            ITEMS.register("magnet", MagnetItem::new);
+            ITEMS.register("magnet", id -> new MagnetItem(itemProperties(id)));
 
     public static final DeferredHolder<Item, ElectricMagnetItem> ELECTRIC_MAGNET_ITEM =
-            ITEMS.register("electric_magnet", ElectricMagnetItem::new);
+            ITEMS.register("electric_magnet", id -> new ElectricMagnetItem(itemProperties(id)));
 
     public static final DeferredHolder<Item, PipetteItem> PIPETTE_ITEM =
-            ITEMS.register("pipette", PipetteItem::new);
+            ITEMS.register("pipette", id -> new PipetteItem(itemProperties(id)));
     // Parashoes
     public static final DeferredHolder<Item, ParashoesItem> PARASHOES_ITEM =
-            ITEMS.register("parashoes", ParashoesItem::new);
+            ITEMS.register("parashoes", id -> new ParashoesItem(itemProperties(id)));
 
     public static final DeferredHolder<Item, ClimbingGlovesItem> CLIMBING_GLOVES_ITEM =
-            ITEMS.register("climbing_gloves", ClimbingGlovesItem::new);
+            ITEMS.register("climbing_gloves", id -> new ClimbingGlovesItem(itemProperties(id)));
 
     public static final DeferredHolder<Item, TrashBagItem> TRASH_BAG_ITEM =
-            ITEMS.register("trash_bag", () -> new TrashBagItem(1));
+            ITEMS.register("trash_bag", id -> new TrashBagItem(itemProperties(id), 1));
 
     public static final DeferredHolder<Item, TrashBagItem> HEFTY_BAG_ITEM =
-            ITEMS.register("hefty_bag", () -> new TrashBagItem(18));
+            ITEMS.register("hefty_bag", id -> new TrashBagItem(itemProperties(id), 18));
 
     public static final DeferredHolder<Item, NetItem> NET_ITEM =
-            ITEMS.register("net", NetItem::new);
+            ITEMS.register("net", id -> new NetItem(itemProperties(id)));
 
     public static final DeferredHolder<Item, NetLauncherItem> NET_LAUNCHER_ITEM =
-            ITEMS.register("net_launcher", NetLauncherItem::new);
+            ITEMS.register("net_launcher", id -> new NetLauncherItem(itemProperties(id)));
 
     /*******************************************************************************************************************
      * Blocks                                                                                                          *
@@ -122,24 +155,24 @@ public class Registration {
 
     public static final DeferredHolder<Block, EnderPadBlock> ENDER_PAD_BLOCK =
             BLOCKS.register("ender_pad",
-                    () -> new EnderPadBlock(BlockBehaviour.Properties.of().strength(2.0F)));
+                    id -> new EnderPadBlock(blockProperties(id).strength(2.0F)));
     public static final DeferredHolder<Item, BlockItem> ENDER_PAD_BLOCK_ITEM =
-            ITEMS.register("ender_pad", () -> new BlockItem(ENDER_PAD_BLOCK.get(), new Item.Properties()));
+            ITEMS.register("ender_pad", id -> new BlockItem(ENDER_PAD_BLOCK.get(), blockItemProperties(id)));
 
     public static final DeferredHolder<Block, PlayerPlateBlock> PLAYER_PLATE_BLOCK =
-            BLOCKS.register("player_plate", () -> new PlayerPlateBlock(BlockBehaviour.Properties.of().strength(2.0f)));
+            BLOCKS.register("player_plate", id -> new PlayerPlateBlock(blockProperties(id).strength(2.0f)));
     public static final DeferredHolder<Item, BlockItem> PLAYER_PLATE_BLOCK_ITEM =
-            ITEMS.register("player_plate", () -> new BlockItem(PLAYER_PLATE_BLOCK.get(), new Item.Properties()));
+            ITEMS.register("player_plate", id -> new BlockItem(PLAYER_PLATE_BLOCK.get(), blockItemProperties(id)));
 
     public static final DeferredHolder<Block, SpawnerFrameBlock> SPAWNER_FRAME_BLOCK =
-            BLOCKS.register("spawner_frame", SpawnerFrameBlock::new);
+            BLOCKS.register("spawner_frame", id -> new SpawnerFrameBlock(blockProperties(id)));
     public static final DeferredHolder<Item, BlockItem> SPAWNER_FRAME_BLOCK_ITEM =
-            ITEMS.register("spawner_frame", () -> new BlockItem(SPAWNER_FRAME_BLOCK.get(), new Item.Properties()));
+            ITEMS.register("spawner_frame", id -> new BlockItem(SPAWNER_FRAME_BLOCK.get(), blockItemProperties(id)));
 
     public static final DeferredHolder<Block, SunBlock> SUN_BLOCK =
-            BLOCKS.register("sun", () -> new SunBlock(BlockBehaviour.Properties.of().strength(2.0F).noOcclusion()));
+            BLOCKS.register("sun", id -> new SunBlock(blockProperties(id).strength(2.0F).noOcclusion()));
     public static final DeferredHolder<Item, BlockItem> SUN_BLOCK_ITEM =
-            ITEMS.register("sun", () -> new BlockItem(SUN_BLOCK.get(), new Item.Properties()));
+            ITEMS.register("sun", id -> new BlockItem(SUN_BLOCK.get(), blockItemProperties(id)));
 
     /*******************************************************************************************************************
      * Block Entity                                                                                                    *
@@ -147,13 +180,11 @@ public class Registration {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<EnderPadBlockEntity>> ENDER_PAD_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("ender_pad",
-                    () -> BlockEntityType.Builder.of(EnderPadBlockEntity::new, ENDER_PAD_BLOCK.get
-                            ()).build(null));
+                    () -> new BlockEntityType<>(EnderPadBlockEntity::new, ENDER_PAD_BLOCK.get()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SunBlockEntity>> SUN_BLOCK_ENTITY =
             BLOCK_ENTITY_TYPES.register("sun",
-                    () -> BlockEntityType.Builder.of(SunBlockEntity::new, SUN_BLOCK.get())
-                            .build(null));
+                    () -> new BlockEntityType<>(SunBlockEntity::new, SUN_BLOCK.get()));
 
     /*******************************************************************************************************************
      * Container                                                                                                       *
@@ -167,22 +198,8 @@ public class Registration {
                                         1 :
                                         18;
                                 return new TrashBagContainer(windowId, inv,
-                                        new InventoryHandlerItem(inv.player.getItemInHand(InteractionHand.MAIN_HAND), inv.player.getItemInHand(InteractionHand.MAIN_HAND).getOrCreateTag()) {
-                                            @Override
-                                            protected boolean isItemValidForSlot(int i, ItemStack itemStack) {
-                                                return true;
-                                            }
-
-                                            @Override
-                                            protected InventoryContents initializeInventory() {
-                                                return new InventoryContents() {
-                                                    @Override
-                                                    public int getInventorySize() {
-                                                        return size;
-                                                    }
-                                                };
-                                            }
-                                        },
+                                        TrashBagItem.createFilterHandler(inv.player.getItemInHand(InteractionHand.MAIN_HAND),
+                                                size, inv.player.level().registryAccess()),
                                         inv.player.getItemInHand(InteractionHand.MAIN_HAND));
                             }), FeatureFlags.DEFAULT_FLAGS));
 
@@ -196,7 +213,7 @@ public class Registration {
                             .sized(0.5F, 0.5F)
                             .clientTrackingRange(10)
                             .setShouldReceiveVelocityUpdates(true)
-                            .build("net"));
+                            .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Reference.MOD_ID, "net"))));
 
     /*******************************************************************************************************************
      * Creative Tabs                                                                                                   *
@@ -240,7 +257,7 @@ public class Registration {
     private static void registerCapabilities(RegisterCapabilitiesEvent event) {
         // Magnet
         event.registerItem(
-                Capabilities.EnergyStorage.ITEM,
+                Capabilities.Energy.ITEM,
                 (stack, ctx) -> new EnergyContainingItem(stack) {
                     /**
                      * @return
@@ -254,7 +271,7 @@ public class Registration {
 
         // Net Launch
         event.registerItem(
-                Capabilities.EnergyStorage.ITEM,
+                Capabilities.Energy.ITEM,
                 (stack, ctx) -> new EnergyContainingItem(stack) {
                     /**
                      * @return
@@ -267,27 +284,22 @@ public class Registration {
                 NET_LAUNCHER_ITEM.get()
         );
 
-        // Pipette
         event.registerItem(
-                Capabilities.FluidHandler.ITEM,
-                (stack, ctx) -> new FluidHandlerItemStack(stack, FluidType.BUCKET_VOLUME),
+                Capabilities.Fluid.ITEM,
+                (stack, ctx) -> new ItemAccessFluidHandler(ItemAccess.forStack(stack), PIPETTE_FLUID.get(), 1000),
                 PIPETTE_ITEM.get()
         );
     }
 
     @SubscribeEvent
     public static void buildContents(BuildCreativeModeTabContentsEvent event) {
-        // Add to ingredients tab
         if (event.getTabKey() == PIPETTE_TAB.getKey()) {
-            // Add all Fluids
             BuiltInRegistries.FLUID.stream()
                     .filter(fluid -> fluid.isSource(fluid.defaultFluidState()))
                     .forEach(fluid -> {
                         var pipetteStack = new ItemStack(PIPETTE_ITEM.get());
-                        var fluidStack = new FluidHandlerItemStack(pipetteStack, FluidType.BUCKET_VOLUME);
-                        if (fluidStack.fill(new FluidStack(fluid, FluidType.BUCKET_VOLUME), IFluidHandler.FluidAction.EXECUTE)
-                                == FluidType.BUCKET_VOLUME)
-                            event.accept(pipetteStack);
+                        pipetteStack.set(PIPETTE_FLUID.get(), SimpleFluidContent.copyOf(new FluidStack(fluid, 1000)));
+                        event.accept(pipetteStack);
                     });
         }
     }

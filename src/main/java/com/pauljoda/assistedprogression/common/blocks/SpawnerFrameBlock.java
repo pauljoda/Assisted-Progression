@@ -22,8 +22,8 @@ import java.util.List;
  */
 public class SpawnerFrameBlock extends Block implements IAdvancedToolTipProvider {
 
-    public SpawnerFrameBlock() {
-        super(Properties.of().strength(2.0F).noOcclusion());
+    public SpawnerFrameBlock(Properties properties) {
+        super(properties.strength(2.0F).noOcclusion());
     }
 
 

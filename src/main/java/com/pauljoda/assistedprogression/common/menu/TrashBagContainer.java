@@ -2,16 +2,12 @@ package com.pauljoda.assistedprogression.common.menu;
 
 import com.pauljoda.assistedprogression.common.items.TrashBagItem;
 import com.pauljoda.assistedprogression.lib.Registration;
+import com.pauljoda.nucleus.capabilities.item.NucleusItemResourceHandler;
 import com.pauljoda.nucleus.common.container.BaseContainer;
 import com.pauljoda.nucleus.common.container.slots.PhantomSlot;
-import com.pauljoda.nucleus.common.items.InventoryHandlerItem;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandler;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 import org.jetbrains.annotations.NotNull;
 
 import javax.annotation.Nonnull;
@@ -29,21 +25,18 @@ import javax.annotation.Nonnull;
 public class TrashBagContainer extends BaseContainer {
 
     public final ItemStack trashBag;
-    private final InventoryHandlerItem item;
 
     public TrashBagContainer(int id,
                              Inventory playerInventory,
-                             IItemHandler inventory,
+                             NucleusItemResourceHandler inventory,
                              ItemStack itemStack) {
         super(Registration.TRASH_BAG_CONTAINER.get(),
                 id, playerInventory, inventory, null, null, null);
 
         trashBag = itemStack;
 
-        item = (InventoryHandlerItem) inventory;
-
         // Add trash bag slots
-        if(inventory.getSlots() == 1) { // Regular trash bag
+        if(inventory.size() == 1) { // Regular trash bag
             addSlot(new PhantomSlot(inventory, 0, 79, 32) {
                 @Override
                 public boolean mayPlace(@NotNull ItemStack stack) {
@@ -86,13 +79,6 @@ public class TrashBagContainer extends BaseContainer {
     @Override
     public void removed(Player playerIn) {
         super.removed(playerIn);
-
-        if (!playerIn.level().isClientSide) {
-            if (ItemStack.matches(playerIn.getMainHandItem(), trashBag)) {
-                playerIn.getMainHandItem().
-                        setTag(item.getInventory().save(trashBag.save(new CompoundTag())));
-            }
-        }
     }
 
     @Override

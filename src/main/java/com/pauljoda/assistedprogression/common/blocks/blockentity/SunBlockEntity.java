@@ -9,9 +9,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
-
-import java.util.Random;
 
 /**
  * This file was created for Nucleus
@@ -30,7 +27,7 @@ public class SunBlockEntity extends UpdatingBlockEntity {
     protected static int MAX_PER_OPERATION = 3;
 
     public SunBlockEntity(BlockPos pos, BlockState state) {
-        super(Registration.SUN_BLOCK_ENTITY.get(), pos, state);
+        super(com.pauljoda.assistedprogression.lib.Registration.SUN_BLOCK_ENTITY.get(), pos, state);
     }
 
     @SuppressWarnings("ConstantConditions")
@@ -52,8 +49,10 @@ public class SunBlockEntity extends UpdatingBlockEntity {
                         level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
                         PacketManager.INSTANCE
                                 .sendToAllAround(new BoneMealParticlesPacket(pos),
-                                                new PacketDistributor.TargetPoint(
-                                                        pos.getX(), pos.getY(), pos.getZ(), 15, level.dimension()));
+                                                (ServerLevel) level, pos.getX(), pos.getY(), pos.getZ(), 15);
+                        count++;
+                        if (count >= MAX_PER_OPERATION)
+                            break;
                     }
                 }
             }

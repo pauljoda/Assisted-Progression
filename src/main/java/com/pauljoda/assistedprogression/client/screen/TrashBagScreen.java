@@ -6,7 +6,7 @@ import com.pauljoda.assistedprogression.lib.Registration;
 import com.pauljoda.nucleus.client.gui.MenuBase;
 import com.pauljoda.nucleus.client.gui.widget.display.MenuWidgetText;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
@@ -25,7 +25,7 @@ public class TrashBagScreen extends MenuBase<TrashBagContainer> {
 
     public TrashBagScreen(TrashBagContainer inventory, Inventory playerInventory, Component title) {
         super(inventory, playerInventory, title, 175, 165,
-                new ResourceLocation(Reference.MOD_ID, "textures/gui/" +
+                Identifier.fromNamespaceAndPath(Reference.MOD_ID, "textures/gui/" +
                         (inventory.trashBag.getItem() == Registration.TRASH_BAG_ITEM.get() ?
                                 "trash_bag.png" : "hefty_bag.png")));
         trashBagContainer = inventory;

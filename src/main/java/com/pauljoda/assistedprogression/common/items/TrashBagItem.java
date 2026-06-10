@@ -3,15 +3,22 @@ package com.pauljoda.assistedprogression.common.items;
 import com.pauljoda.assistedprogression.common.menu.TrashBagContainer;
 import com.pauljoda.assistedprogression.lib.Reference;
 import com.pauljoda.assistedprogression.lib.Registration;
+import com.pauljoda.assistedprogression.util.ItemStackData;
 import com.pauljoda.nucleus.capabilities.item.InventoryContents;
-import com.pauljoda.nucleus.common.items.InventoryHandlerItem;
+import com.pauljoda.nucleus.capabilities.item.NucleusItemResourceHandler;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -19,10 +26,8 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.event.entity.player.EntityItemPickupEvent;
-import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -35,22 +40,24 @@ import org.jetbrains.annotations.NotNull;
  * @author Paul Davis - pauljoda
  * @since 6/7/2022
  */
-@Mod.EventBusSubscriber(modid = Reference.MOD_ID)
+@EventBusSubscriber(modid = Reference.MOD_ID)
 public class TrashBagItem extends BaseItem {
+
+    private static final String FILTER_KEY = "TrashBagFilter";
+
 
     // The size of this inventory
     public final int bagInventorySize;
 
-    public TrashBagItem(int size) {
-        super(new Properties()
-                .stacksTo(1));
+    public TrashBagItem(Properties properties, int size) {
+        super(properties.stacksTo(1));
         bagInventorySize = size;
     }
 
     @Override
-    public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level level, @NotNull Player player,
+    public @NotNull InteractionResult use(@NotNull Level level, @NotNull Player player,
                                                            @NotNull InteractionHand hand) {
-        if(!level.isClientSide && hand == InteractionHand.MAIN_HAND) {
+        if(!level.isClientSide() && hand == InteractionHand.MAIN_HAND) {
             MenuProvider menuProvider = new MenuProvider() {
                 @Override
                 public @NotNull Component getDisplayName() {
@@ -63,35 +70,12 @@ public class TrashBagItem extends BaseItem {
                 @Override
                 public @NotNull AbstractContainerMenu createMenu(int windowID, @NotNull Inventory playerInventory, Player player) {
                     return new TrashBagContainer(windowID, playerInventory,
-                            new InventoryHandlerItem(player.getItemInHand(hand), player.getItemInHand(hand).getOrCreateTag()) {
-                                /**
-                                 * @param i
-                                 * @param itemStack
-                                 * @return
-                                 */
-                                @Override
-                                protected boolean isItemValidForSlot(int i, ItemStack itemStack) {
-                                    return true;
-                                }
-
-                                /**
-                                 * @return
-                                 */
-                                @Override
-                                protected InventoryContents initializeInventory() {
-                                    return new InventoryContents() {
-                                        @Override
-                                        public int getInventorySize() {
-                                            return bagInventorySize;
-                                        }
-                                    };
-                                }
-                            },
+                            createFilterHandler(player.getItemInHand(hand), bagInventorySize, player.level().registryAccess()),
                             player.getItemInHand(hand));
                 }
             };
             player.openMenu(menuProvider, player.getOnPos());
-            return InteractionResultHolder.success(player.getItemInHand(hand));
+            return InteractionResult.SUCCESS.heldItemTransformedTo(player.getItemInHand(hand));
         }
         return super.use(level, player, hand);
     }
@@ -105,42 +89,24 @@ public class TrashBagItem extends BaseItem {
      * @param event The item pickup event
      */
     @SubscribeEvent
-    public static void onItemPickup(EntityItemPickupEvent event) {
-        Player player = event.getEntity();
-        ItemStack pickedItem = event.getItem().getItem();
+    public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
+        Player player = event.getPlayer();
+        ItemStack pickedItem = event.getItemEntity().getItem();
 
         if (pickedItem.isEmpty() || player == null) return;
 
         // Look for trashbags
-        for (ItemStack stack : player.getInventory().items) {
+        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
             // If we have a valid trashbag
-            if (!stack.isEmpty() && stack.getItem() instanceof TrashBagItem
-                    && stack.hasTag()) {
+            if (!stack.isEmpty() && stack.getItem() instanceof TrashBagItem) {
                 var size = stack.getItem() == Registration.TRASH_BAG_ITEM.get() ? 1 : 18;
-                IItemHandler trashBagHandler
-                        = new InventoryHandlerItem(stack, stack.getTag()) {
-                    @Override
-                    protected boolean isItemValidForSlot(int index, ItemStack stack) {
-                        return true;
-                    }
-
-                    @Override
-                    protected InventoryContents initializeInventory() {
-                        return new InventoryContents() {
-                            @Override
-                            public int getInventorySize() {
-                                return size;
-                            }
-                        };
-                    }
-                };
+                NucleusItemResourceHandler trashBagHandler = createFilterHandler(stack, size, player.level().registryAccess());
 
                 // Check against filter
-                for (int x = 0; x < trashBagHandler.getSlots(); x++) {
-                    ItemStack trashKey = trashBagHandler.getStackInSlot(x);
+                for (int x = 0; x < trashBagHandler.size(); x++) {
+                    ItemStack trashKey = trashBagHandler.getStack(x);
                     if (!trashKey.isEmpty()) {
-                        if (ItemStack.isSameItem(trashKey, pickedItem) &&
-                                ItemStack.isSameItemSameTags(trashKey, pickedItem)) {
+                        if (filterMatches(trashKey, pickedItem)) {
                             pickedItem.shrink(pickedItem.getCount());
                             player.level().playSound(null,
                                     new BlockPos((int) player.getX(), (int) player.getY(), (int) player.getZ()),
@@ -152,5 +118,61 @@ public class TrashBagItem extends BaseItem {
                 }
             }
         }
+    }
+
+    public static boolean filterMatches(ItemStack filter, ItemStack pickedItem) {
+        if (!ItemStack.isSameItem(filter, pickedItem))
+            return false;
+
+        ItemStack normalizedFilter = filter.copy();
+        ItemStack normalizedPicked = pickedItem.copy();
+        normalizedFilter.setCount(1);
+        normalizedPicked.setCount(1);
+        normalizedFilter.remove(DataComponents.DAMAGE);
+        normalizedPicked.remove(DataComponents.DAMAGE);
+        return ItemStack.isSameItemSameComponents(normalizedFilter, normalizedPicked);
+    }
+
+    public static NucleusItemResourceHandler createFilterHandler(ItemStack bag, int size, HolderLookup.Provider registries) {
+        var contents = new InventoryContents() {
+            @Override
+            public int getInventorySize() {
+                return size;
+            }
+        };
+        loadFilter(bag, contents, registries);
+        return new NucleusItemResourceHandler(contents, (slot, stack) -> true,
+                slot -> saveFilter(bag, contents, registries));
+    }
+
+    private static void loadFilter(ItemStack bag, InventoryContents contents, HolderLookup.Provider registries) {
+        var filter = ItemStackData.getTag(bag).getCompoundOrEmpty(FILTER_KEY);
+        var ops = RegistryOps.create(NbtOps.INSTANCE, registries);
+        for (int slot = 0; slot < contents.inventory.size(); slot++) {
+            var encoded = filter.get("Slot" + slot);
+            if (encoded != null) {
+                var decoded = ItemStack.OPTIONAL_CODEC.parse(ops, encoded).result().orElse(ItemStack.EMPTY);
+                contents.inventory.set(slot, decoded.copy());
+            }
+        }
+    }
+
+    private static void saveFilter(ItemStack bag, InventoryContents contents, HolderLookup.Provider registries) {
+        var root = ItemStackData.getTag(bag);
+        var filter = new CompoundTag();
+        var ops = RegistryOps.create(NbtOps.INSTANCE, registries);
+        for (int slot = 0; slot < contents.inventory.size(); slot++) {
+            var stack = contents.inventory.get(slot);
+            if (!stack.isEmpty()) {
+                Tag encoded = ItemStack.OPTIONAL_CODEC.encodeStart(ops, stack.copy()).result().orElse(null);
+                if (encoded != null)
+                    filter.put("Slot" + slot, encoded);
+            }
+        }
+        if (filter.isEmpty())
+            root.remove(FILTER_KEY);
+        else
+            root.put(FILTER_KEY, filter);
+        ItemStackData.setTag(bag, root);
     }
 }
